@@ -17,7 +17,118 @@ Tamale is a greenfield successor designed from a review of
 compresses its Anchor + Intervention + Timeline subsystems into a single
 transport mechanism.
 
-## Layering
+## Quick Start
+
+Tamale separates two questions:
+
+1. *Did the edited thing survive the upstream change?*
+2. *Does the edit still apply to the new content?*
+
+Let's Start with an upstream document.
+
+```elixir
+source = %{s1: "Hello world."}
+{:ok, space} = Space.new([:s1])
+```
+
+The user creates a translation for the original text(`s1`):
+
+```elixir
+anchor = %Ordinal{
+  refs: [:s1],
+  at_version: space.version
+}
+
+{:ok, patch} =
+  Patch.new(
+    source.s1,
+    %{lang: :zh, text: "你好，世界。"}
+  )
+```
+
+At this point, the patch means:
+
+> "Apply `你好，世界。` to `s1`, but only if `s1` is still based on `Hello world.`."
+
+Suppose the upstream generator splits `s1`:
+
+```elixir
+{:ok, space} =
+  Space.apply_op(
+    space,
+    %Tamale.Op.Split{
+      id: :s1,
+      children: [:s1, :s1b]
+    }
+  )
+
+source = %{
+  s1: "Hello",
+  s1b: " world."
+}
+```
+
+The important part is that the **identity** of the first child survives the split:
+
+```text
+s1
+│
+├── s1   ← original identity survives
+└── s1b
+```
+
+Then transport the user's anchor.
+
+```elixir
+{:ok, anchor} = Transport.transport(anchor, space)
+```
+
+The anchor survived the structural change, so the translation is still attached to `s1`.
+
+Dive to 2nd phase, check whether the patch still applies.
+
+```elixir
+case Patch.resolve(patch, source.s1) do
+  {:ok, payload} ->
+    IO.puts("APPLY: #{payload.text}")
+
+  {:conflict, :base_changed} ->
+    IO.puts("CONFLICT: the source changed")
+
+  {:error, reason} ->
+    IO.puts("ERROR: #{inspect(reason)}")
+end
+```
+
+The result is:
+
+```text
+CONFLICT: the source changed
+```
+
+This is intentional.
+
+The anchor survived the split, but `s1` is no longer the text the user originally edited:
+
+```text
+base:     "Hello world."
+current:  "Hello"
+```
+
+So Tamale reports:
+
+```text
+structural survival  → yes
+semantic survival    → no
+```
+
+That distinction is the core of Tamale's two-phase survival model.
+
+## Architecture
+
+### Layering
+
+Tamale couldn't works without your task, so it needs combination with kernel, policy & adapters/host.
 
 ```plain
 kernel   : Space(id, order, version) · Op · Anchor/Transport · Patch     ← this package
@@ -25,32 +136,119 @@ policy   : relocation choice, clip-vs-conflict, digest chunk granularity ← cal
 adapters : Tempo→Warp · curve samplers · windowing · score theory · engine bindings
 ```
 
-The kernel holds no domain data, no music theory, no engine contract.
+The kernel holds no domain data and no engine contract.
 
-## The four kernel concepts
+### Core Concepts
 
-- **`Tamale.Space`** — a versioned identity space. ids are stable and
-  never reused; every write is an op batch that bumps `version` and
-  appends to an append-only log. The log *is* the tombstone record;
-  `truncate/2` below the oldest live anchor version replaces GC.
-- **`Tamale.Op`** — edit intent as a first-class script:
-  `Insert / Delete / Split / Merge / Move / Retime`. Nothing is
-  re-inferred from state diffs. (`diff(old, new)` exists only as a
-  fallback adapter for edits that arrive as raw states.)
-- **`Tamale.Anchor` + `Tamale.Transport`** — rebase is transport along
-  the log: `{:ok, anchor'} | {:clip, covered, lost} |
-  {:ambiguous, candidates} | {:undefined, reason}`. Anchor shapes:
-  `Ordinal` (identity, with an `adjacent?` predicate for boundary
-  anchors), `Metric` (coordinate intervals, transported by
-  `Tamale.Warp`), `Relative` (identity + offset interval). Coordinates
-  are exact rationals (`Tamale.Coord`; `docs/decisions/0007`) — integers
-  promote, floats are rejected everywhere, same doctrine as the digest.
-- **`Tamale.Patch`** — semantic survival: `(base_digest, payload)`.
-  Digest match → apply; mismatch → conflict. No tolerance, ever.
-  Digests are canonical and portable (`Tamale.Digest`; spec:
-  `docs/spec/canonical-digest.md`) — floats are rejected at the digest
-  boundary, because normalizing domain values into canonical form is
-  the channel adapter's job (`docs/decisions/0005`).
+Tamale has four small building blocks:
+
+* **`Tamale.Space` — where things live**
+
+  A `Space` is the versioned world being edited. It gives stable ids
+  to objects and records every change as an `Op` in a linear log.
+
+  ```elixir
+  {:ok, space} = Space.new([:a, :b, :c])
+  ```
+
+  After an edit, the space gets a new version and the edit is added to
+  its log. The log is what lets Tamale move old anchors through later
+  changes.
+
+* **`Tamale.Op` — what changed**
+
+  An `Op` describes an edit explicitly:
+
+  ```text
+  Insert  Delete  Split  Merge  Move  Retime
+  ```
+
+  Tamale works from these edit intents rather than trying to infer
+  changes by comparing two states.
+
+  A raw `diff(old, new)` adapter exists for callers that only have
+  snapshots, but it is a fallback rather than the kernel's source of
+  truth.
+
+* **`Tamale.Anchor` + `Tamale.Transport` — where an edit should go**
+
+  A patch is attached to an `Anchor`, not directly to a particular
+  version of the source.
+
+  When the source changes, `Transport` moves that anchor through the
+  `Space`'s op log:
+
+  ```elixir
+  {:ok, anchor}
+  {:clip, covered, lost}
+  {:ambiguous, candidates}
+  {:undefined, reason}
+  ```
+
+  Tamale supports three anchor shapes:
+
+  * `Ordinal` — identifies objects and their structural position.
+  * `Metric` — identifies coordinate intervals and moves through a
+    `Tamale.Warp`.
+  * `Relative` — identifies an interval relative to another object.
+
+  Coordinates use exact rationals (`Tamale.Coord`); floats are rejected.
+
+* **`Tamale.Patch` — whether the edit still applies**
+
+  A patch is a payload together with the digest of the content it was
+  created from:
+
+  ```text
+  patch = (base_digest, payload)
+  ```
+
+  Resolving a patch is deliberately strict:
+
+  ```elixir
+  {:ok, payload}
+  {:conflict, :base_changed}
+  ```
+
+  If the current content has the same digest as the original base, the
+  patch applies. Otherwise, it conflicts.
+
+  There is no fuzzy matching or tolerance knob in the kernel.
+
+#### How they fit together
+
+The whole flow is:
+
+```text
+          Op
+          │
+          ▼
+       Space ──────► new version
+          │
+          │ transport
+          ▼
+       Anchor
+          │
+          │ locate
+          ▼
+        Patch
+          │
+          │ resolve
+          ▼
+     apply / conflict
+```
+
+This gives Tamale two deliberately separate questions:
+
+```text
+1. Did the edited location survive the upstream change?
+   → Anchor + Transport
+
+2. Does the edit still apply to the new content?
+   → Patch + Digest
+```
+
+That separation is the core of Tamale's two-phase survival model.
 
 ## Invariants
 
@@ -106,16 +304,16 @@ Guides and specs:
 
 Done (implemented in the downstream `coconut` editor core):
 
-1. Warp-provider reference example — `Coconut.Edit.WarpProvider`
+- Warp-provider reference example — `Coconut.Edit.WarpProvider`
    constructs tick/frame warps from tempo maps and span tables, including
    the `T_new ∘ W_tick ∘ T_old⁻¹` composition for frame-addressed,
    score-following anchors.
-2. `diff(old, new)` fallback adapter — `Coconut.Edit.Diff` infers the
+- `diff(old, new)` fallback adapter — `Coconut.Edit.Diff` infers the
    six canonical ops from raw state pairs for import/reload/collaboration.
 
 Not yet:
 
-3. Chunked digest helper — the pattern is settled
+- Chunked digest helper — the pattern is settled
    (`docs/decisions/0006`); an optional helper module may follow when
    projection scale makes monolithic digest materialization expensive.
 
