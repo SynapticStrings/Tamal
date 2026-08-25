@@ -5,7 +5,7 @@ land in any minor bump — they are always listed under **Breaking
 Changes**, and any semantic change ships with new or updated conformance
 vectors (a silent semantic flip is a test failure by construction).
 
-## 0.1.0 — unreleased
+## 0.1.0 (2026/08/25)
 
 The initial kernel line: four concepts, exact rational coordinates,
 canonical digests, JSON conformance vectors.

@@ -168,7 +168,7 @@ defmodule Tamale.Warp do
   - fully covered  → `{:ok, {from', to'}}` — including intervals stretched
     over an insertion (a jump in the warp): the anchor grows to enclose
     the new material; what happens to the payload is the adapter's call
-    (`Tamale.ChannelAdapter.warp_payload/2`)
+    (`c:Tamale.ChannelAdapter.warp_payload/2`)
   - partly covered → `{:clip, covered, lost}` where `covered` are the
     image intervals (new coordinates, ordered) and `lost` the
     sub-intervals of `[from, to]` (old coordinates) with no image

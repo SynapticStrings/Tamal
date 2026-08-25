@@ -19,7 +19,7 @@ transport mechanism.
 
 ## Layering
 
-```
+```plain
 kernel   : Space(id, order, version) · Op · Anchor/Transport · Patch     ← this package
 policy   : relocation choice, clip-vs-conflict, digest chunk granularity ← callbacks
 adapters : Tempo→Warp · curve samplers · windowing · score theory · engine bindings
@@ -104,16 +104,20 @@ Guides and specs:
   protocol requirements, self-check list
 - `docs/spec/canonical-digest.md` — portable digest spec v1
 
-Not yet (roughly in order):
+Done (implemented in the downstream `coconut` editor core):
 
-1. Warp-provider reference example (tempo map / span tables → segments;
-   adapter layer, mapping open for discussion)
-2. `diff(old, new)` fallback adapter — the one sanctioned home for
-   heuristics, for edits that arrive as raw states (import, reload,
-   collaboration)
+1. Warp-provider reference example — `Coconut.Edit.WarpProvider`
+   constructs tick/frame warps from tempo maps and span tables, including
+   the `T_new ∘ W_tick ∘ T_old⁻¹` composition for frame-addressed,
+   score-following anchors.
+2. `diff(old, new)` fallback adapter — `Coconut.Edit.Diff` infers the
+   six canonical ops from raw state pairs for import/reload/collaboration.
+
+Not yet:
+
 3. Chunked digest helper — the pattern is settled
-   (`docs/decisions/0006`); an optional policy-layer helper module may
-   follow the first real channel
+   (`docs/decisions/0006`); an optional helper module may follow when
+   projection scale makes monolithic digest materialization expensive.
 
 Design decisions: `docs/decisions/`.
 

@@ -12,7 +12,7 @@
 2. **`Anchor.Relative` 的 offset 允许为负、允许越出宿主边界**；内核不
    设「clip 到宿主内」不变量。zongzi `on_rebase` 隐含了这条错误不变
    量，会把 preutterance 剪掉，正式废除。支撑集溢出边界的存活判定交
-   给 warp：投影成 Metric 后走 `Warp.map_interval/2` 的 clip 语义。
+   给 warp：投影成 Metric 后走 `Warp.map_interval/3` 的 clip 语义。
 3. **宿主 stretch 时 offset 不缩放。**「音素起点后 0–50ms」锚的是起点
    坐标，不是比例。
 

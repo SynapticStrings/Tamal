@@ -42,7 +42,7 @@ defmodule Tamale.Transport do
   element spans and no tempo map, so the Caller supplies a
   `warp_provider` — `(coord, log_entry) -> {:ok, Warp.t()} | {:error, term()}` —
   and transport folds the per-entry warps into one (`Warp.compose/2`, oldest
-  first), then maps the anchor interval through it (`Warp.map_interval/2`).
+  first), then maps the anchor interval through it (`Warp.map_interval/3`).
   A provider `{:error, reason}` aborts the fold and surfaces as this
   transport's own `{:error, reason}` — a surfaced failure, never a crash.
   Interval mapping outcomes:
@@ -54,7 +54,7 @@ defmodule Tamale.Transport do
 
   The folded warp is available on its own — `fold_warp/4`, called with
   the same arguments — for transforming the payload alongside its anchor
-  (`Tamale.ChannelAdapter.warp_payload/2`).
+  (`c:Tamale.ChannelAdapter.warp_payload/2`).
 
   ## Relative semantics
 
@@ -177,7 +177,7 @@ defmodule Tamale.Transport do
   starting from `Warp.identity/0`). This is exactly the fold
   `transport/3` performs internally — call it with the same arguments to
   obtain the warp that carries a payload alongside its
-  `Tamale.Anchor.Metric` (`Tamale.ChannelAdapter.warp_payload/2`), for
+  `Tamale.Anchor.Metric` (`c:Tamale.ChannelAdapter.warp_payload/2`), for
   both the `{:ok, anchor'}` and the `{:clip, covered, lost}` outcomes.
 
   `from_version` errors are explicit, as in `Space.log_from/2`:

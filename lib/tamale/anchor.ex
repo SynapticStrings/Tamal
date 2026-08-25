@@ -100,7 +100,7 @@ defmodule Tamale.Anchor do
 
   Offsets may be negative and may overhang the host (preutterance); there
   is no within-host invariant. What an overhanging interval *means* for
-  survival is judged later, by warp (`Tamale.Warp.map_interval/2` clip
+  survival is judged later, by warp (`Tamale.Warp.map_interval/3` clip
   semantics), not here. An inverted offset interval (`from_offset >
   to_offset`) is not an overhang — it is rejected with
   `{:error, :invalid_interval}`. Offsets and the span are cast to rational

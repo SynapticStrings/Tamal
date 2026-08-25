@@ -1,14 +1,10 @@
 defmodule Tamale do
   @moduledoc """
-  zongzi isn't 🫔 — this one is.
+  Present some golbal types.
 
-  A minimal kernel for preserving user edits across upstream regeneration
-  cycles: what the user writes is a **patch relative to an upstream base**;
-  the base regenerates; after each regeneration every patch must be judged
-  *still applicable / applicable after transform / dead*.
+  ## Introduction
 
-  That is a three-way merge with an explicit merge-base, and the kernel
-  reduces it to four concepts:
+  Tamale has four concepts:
 
   - `Tamale.Space` — versioned identity space (ids, order, op log). No
     domain data.
