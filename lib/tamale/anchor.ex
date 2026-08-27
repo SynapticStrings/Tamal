@@ -23,23 +23,16 @@ defmodule Tamale.Anchor do
     @moduledoc """
     Identity anchor.
 
-    **conjunctively for `:refs`**: losing any of them kills the anchor.
-    (Disjunctive fallback — "relocate to the nearest live element" —
-    is policy, not transport.)
+    Refers to one or more ids conjunctively. `adjacent?: true` turns it
+    into a boundary anchor ("the gap between A and B"); a merge that
+    collapses the boundary kills it.
     """
     defstruct refs: [], adjacent?: false, at_version: 0
 
     @typedoc """
-    Ordinal struct.
-
-    - `refs` — ids the anchor depends on.
-    - `adjacent?` — when true, `refs` must remain consecutive in the
-      space's order; breaking adjacency is `{:undefined, :adjacency_broken}`.
-      This is how "the boundary between A and B" is expressed — as a
-      first-class predicate, not a neighbor-similarity heuristic. The
-      boundary is part of the referent: a `Merge` that collapses the refs
-      removes it, and the anchor dies with `{:undefined, :boundary_merged}`.
-    - `at_version` — space version these refs are valid at.
+    - `refs` — ids this anchor depends on (conjunctive).
+    - `adjacent?` — whether the refs must remain consecutive in order.
+    - `at_version` — space version the refs are valid at.
     """
     @type t :: %__MODULE__{
             refs: [Tamale.id(), ...],
@@ -50,21 +43,19 @@ defmodule Tamale.Anchor do
 
   defmodule Metric do
     @moduledoc """
-    Coordinate anchor: an interval in some coordinate system (`:tick`,
-    `:seconds`, `{:frames, hz}`, ...).
+    Coordinate interval anchor.
 
-    Survives iff there is a monotone partial map (a `Tamale.Warp`) from the
-    old coordinates to the new ones covering the anchor's support.
-    Transport folds the per-entry warps a Caller provider supplies — the
-    kernel holds no element spans and no tempo map. Partial coverage is a
-    first-class result: `{:clip, covered, lost}` — see
-    `Tamale.Transport`. Semantics: `docs/decisions/0003-warp-semantics.md`.
-
-    Endpoints are exact rational coordinates (`Tamale.Coord`): integers
-    are promoted, floats are rejected at transport time.
+    Transported by a Caller-supplied `Tamale.Warp`. The kernel owns no
+    tempo map or element spans. Endpoints are exact rationals; floats are
+    rejected.
     """
     defstruct coord: nil, from: 0, to: 0, at_version: 0
 
+    @typedoc """
+    - `coord` — coordinate system label (e.g. `:tick`, `:seconds`).
+    - `from` / `to` — interval endpoints as `Tamale.Coord.input()`.
+    - `at_version` — space version the interval is valid at.
+    """
     @type t :: %__MODULE__{
             coord: term(),
             from: Tamale.Coord.input(),
@@ -75,20 +66,21 @@ defmodule Tamale.Anchor do
 
   defmodule Relative do
     @moduledoc """
-    Compound anchor: `ref` travels by identity (Ordinal rules), then the
-    absolute interval is re-derived from the element's current span at use
-    time — `Tamale.Anchor.project/3`, with element spans supplied by the
-    Caller.
+    Identity + offset anchor.
 
-    Offsets are absolute from the element's start, are **not** rescaled
-    when the host stretches, and may be negative or overhang the host
-    ("80 ms before phoneme 3 starts" — preutterance). There is no
-    within-host invariant. Offsets are exact rational coordinates
-    (`Tamale.Coord`): integers are promoted, floats are rejected at
-    transport time.
+    `ref` travels by Ordinal rules; the absolute interval is derived via
+    `Tamale.Anchor.project/3` using the Caller's element spans. Offsets
+    are absolute from the element start, are not rescaled on stretch, and
+    may be negative or overhang the host. Floats are rejected.
     """
     defstruct ref: nil, from_offset: 0, to_offset: 0, at_version: 0
 
+    @typedoc """
+    - `ref` — host element id.
+    - `from_offset` / `to_offset` — absolute offsets from the host start
+      as `Tamale.Coord.input()`.
+    - `at_version` — space version the ref is valid at.
+    """
     @type t :: %__MODULE__{
             ref: Tamale.id(),
             from_offset: Tamale.Coord.input(),
