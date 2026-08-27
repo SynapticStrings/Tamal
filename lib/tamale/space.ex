@@ -105,7 +105,7 @@ defmodule Tamale.Space do
   """
   @spec truncate(t(), Tamale.version()) :: t()
   def truncate(%__MODULE__{} = space, oldest_live_version) do
-    v = min(max(oldest_live_version, space.base_version), space.version)
+    v = max(oldest_live_version, space.base_version) |> min(space.version)
     %{space | base_version: v, log: Enum.filter(space.log, fn {ev, _} -> ev > v end)}
   end
 
@@ -136,6 +136,7 @@ defmodule Tamale.Space do
   defp apply_one(ids, seen, %Split{id: id, children: children}) do
     rest = Enum.drop(children, 1)
     reused = Enum.find(rest, &MapSet.member?(seen, &1))
+    update_ids = fn x -> if x == id, do: children, else: [x] end
 
     cond do
       id not in ids ->
@@ -154,8 +155,7 @@ defmodule Tamale.Space do
         {:error, {:id_reused, reused}}
 
       true ->
-        ids2 = Enum.flat_map(ids, fn x -> if x == id, do: children, else: [x] end)
-        {:ok, ids2, Enum.reduce(rest, seen, &MapSet.put(&2, &1))}
+        {:ok, Enum.flat_map(ids, update_ids), Enum.reduce(rest, seen, &MapSet.put(&2, &1))}
     end
   end
 

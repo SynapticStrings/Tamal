@@ -23,9 +23,16 @@ defmodule Tamale.Anchor do
     @moduledoc """
     Identity anchor.
 
-    - `refs` — ids the anchor depends on, **conjunctively**: losing any of
-      them kills the anchor. (Disjunctive fallback — "relocate to the
-      nearest live element" — is policy, not transport.)
+    **conjunctively for `:refs`**: losing any of them kills the anchor.
+    (Disjunctive fallback — "relocate to the nearest live element" —
+    is policy, not transport.)
+    """
+    defstruct refs: [], adjacent?: false, at_version: 0
+
+    @typedoc """
+    Ordinal struct.
+
+    - `refs` — ids the anchor depends on.
     - `adjacent?` — when true, `refs` must remain consecutive in the
       space's order; breaking adjacency is `{:undefined, :adjacency_broken}`.
       This is how "the boundary between A and B" is expressed — as a
@@ -34,8 +41,6 @@ defmodule Tamale.Anchor do
       removes it, and the anchor dies with `{:undefined, :boundary_merged}`.
     - `at_version` — space version these refs are valid at.
     """
-    defstruct refs: [], adjacent?: false, at_version: 0
-
     @type t :: %__MODULE__{
             refs: [Tamale.id(), ...],
             adjacent?: boolean(),

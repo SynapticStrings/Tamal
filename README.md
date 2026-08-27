@@ -2,33 +2,24 @@
 
 [![zread](https://img.shields.io/badge/Ask-Zread-green)](https://zread.ai/SynapticStrings/Tamal)
 
-zongzi isn't 🫔 — this one is.
+Tamale is a minimal kernel for preserving user edits/intervenes across upstream regeneration(e.g. user modify/override mechine-generate content).
 
-A minimal kernel for preserving **user edits across upstream regeneration
-cycles**. What the user writes is a patch relative to an upstream base;
-the base regenerates; after each regeneration every patch must be judged
-*still applicable / applicable after transform / dead*. That is a
-three-way merge with an explicit merge-base — the same problem `git
-patch + base + transform rules` solves — and this kernel is its smallest
-honest answer.
-
-Tamale is a greenfield successor designed from a review of
-[zongzi](https://github.com/SynapticStrings/Zongzi): it keeps zongzi's two-phase survival doctrine and
-compresses its Anchor + Intervention + Timeline subsystems into a single
-transport mechanism.
-
-## Quick Start
-
-Tamale separates two questions:
+It separates rebasing into two questions during upstream regenerate:
 
 1. *Did the edited thing survive the upstream change?*
 2. *Does the edit still apply to the new content?*
 
+After each regeneration every patch must be judged still applicable / applicable after transform / dead.
+
+Tamale is a greenfield successor designed from a review/reimplementation of [zongzi](https://github.com/SynapticStrings/Zongzi).
+
+## Quick Start
+
 Let's Start with an upstream document.
 
 ```elixir
-source = %{s1: "Hello world."}
-{:ok, space} = Space.new([:s1])
+source = %{s1: "Hello world.", s2: "Soy tamal."}
+{:ok, space} = Space.new([:s1, :s2])
 ```
 
 The user creates a translation for the original text(`s1`):
@@ -44,11 +35,17 @@ anchor = %Ordinal{
     source.s1,
     %{lang: :zh, text: "你好，世界。"}
   )
+{:ok, patch2} =
+  Patch.new(
+    source.s2,
+    %{lang: :zh, text: "这里粽子（墨西哥甜粽）。"}
+  )
 ```
 
-At this point, the patch means:
+At this point, the patchs mean:
 
-> "Apply `你好，世界。` to `s1`, but only if `s1` is still based on `Hello world.`."
+> Apply `你好，世界。` to `s1`, but only if `s1` is still based on `Hello world.`.
+> Also apply `这里粽子（墨西哥甜粽）。` to `s2`, with `s2` == `Soy tamal.`.
 
 Suppose the upstream generator splits `s1`:
 
@@ -64,7 +61,8 @@ Suppose the upstream generator splits `s1`:
 
 source = %{
   s1: "Hello",
-  s1b: " world."
+  s1b: " world.",
+  s2: source.s2
 }
 ```
 
@@ -72,7 +70,6 @@ The important part is that the **identity** of the first child survives the spli
 
 ```text
 s1
-│
 ├── s1   ← original identity survives
 └── s1b
 ```

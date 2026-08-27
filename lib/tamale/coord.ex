@@ -39,14 +39,13 @@ defmodule Tamale.Coord do
 
   import Kernel, except: [max: 2, min: 2]
 
-  @typedoc """
-  A normalized rational: `{num, den}` with `den > 0` and the fraction
-  fully reduced.
-  """
-  @type t :: {integer(), pos_integer()}
+  @typedoc "A normalized rational with positive denominator and the fraction fully reduced."
+  @type t :: {num :: integer(), den :: pos_integer()}
 
   @typedoc "Anything `cast/1` accepts: a rational or a bare integer."
   @type input :: t() | integer()
+
+  defguardp valid_coord(num, den) when is_integer(num) and is_integer(den)
 
   @doc "Promotes an integer to a coordinate."
   @spec new(integer()) :: t()
@@ -57,13 +56,9 @@ defmodule Tamale.Coord do
   denominator or non-integer parts — a caller bug, not data.
   """
   @spec new(integer(), integer()) :: t()
-  def new(num, den) when is_integer(num) and is_integer(den) do
-    cond do
-      den == 0 -> raise ArgumentError, "rational coordinate with zero denominator"
-      den < 0 -> new(-num, -den)
-      true -> reduce(num, den)
-    end
-  end
+  def new(_num, 0), do: raise(ArgumentError, "rational coordinate with zero denominator")
+  def new(num, den) when valid_coord(num, den) and den < 0, do: new(-num, -den)
+  def new(num, den) when valid_coord(num, den), do: reduce(num, den)
 
   @doc """
   Casts external data to a coordinate. Accepts integers and `{num, den}`
@@ -73,9 +68,8 @@ defmodule Tamale.Coord do
   @spec cast(term()) :: {:ok, t()} | {:error, {:invalid_coordinate, term()}}
   def cast(n) when is_integer(n), do: {:ok, {n, 1}}
 
-  def cast({num, den} = pair) when is_integer(num) and is_integer(den) do
-    if den == 0, do: {:error, {:invalid_coordinate, pair}}, else: {:ok, new(num, den)}
-  end
+  def cast({num, den} = pair) when valid_coord(num, den),
+    do: if(den == 0, do: {:error, {:invalid_coordinate, pair}}, else: {:ok, new(num, den)})
 
   def cast(other), do: {:error, {:invalid_coordinate, other}}
 
@@ -121,7 +115,6 @@ defmodule Tamale.Coord do
 
   def decode(other), do: {:error, {:invalid_coordinate, other}}
 
-  @doc false
   defp reduce(num, den) do
     g = Integer.gcd(num, den)
     {div(num, g), div(den, g)}
