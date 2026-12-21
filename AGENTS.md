@@ -3,14 +3,15 @@
 ## Essential Commands
 
 ```bash
-mix test                      # run all tests (unit + conformance)
+mix test                      # run all tests (unit + conformance + Lean laws)
+mix test --only laws          # verify formal laws with Lynx + Lean
 mix test test/tamale/space_test.exs  # run a single test file
 mix format                    # auto-format (config: .formatter.exs)
 mix compile --warnings-as-errors     # strict compile
 mix precommit                 # compile + format + test (alias in mix.exs)
 ```
 
-No dependencies (`deps/` is empty). Elixir ~> 1.18 required. Extra apps: `:crypto`, `:logger`.
+The kernel has no runtime dependencies. Elixir ~> 1.18 is required; extra apps are `:crypto` and `:logger`. Formal verification also requires Elan with `lake` on `PATH`; `lean-toolchain` pins Lean v4.36.0, and Lynx is a test-only dependency.
 
 ## Architecture Overview
 
@@ -88,11 +89,12 @@ The kernel uses `{:ok, value} | {:error, reason}` tuples throughout — never ra
 
 ## Testing Patterns
 
-- All test modules use `use ExUnit.Case, async: true` (conformance tests use `async: false` because they share the compile-time scenario data).
+- Unit test modules use `use ExUnit.Case, async: true`. Conformance tests and Lynx law groups use `async: false` (shared scenario data and Lean resource usage, respectively).
 - Test helper `test_helper.exs` is just `ExUnit.start()` — no special config.
 - Tests assert on exact struct shapes: `assert {:ok, %Ordinal{refs: [:b], at_version: 1}} = Transport.transport(...)`.
 - The `dyn/1` pattern for bypassing dialyzer on deliberately-invalid inputs: `defp dyn(x), do: x` (see `coord_test.exs:32`).
 - Unit tests in `test/tamale/` cover each module individually; conformance tests in `test/conformance_test.exs` exercise cross-module integration.
+- Formal laws live in `test/laws/`. They call the actual Elixir kernel functions; NeumeCore supplies reference propositions and proof decompositions, not a substitute model. Every law needs explicit `requires:` validity assumptions and a Lean-kernel-checked proof — no `sorry`, custom axioms, or `trust: :native`.
 
 ## Module Structure
 
@@ -130,7 +132,7 @@ Key decisions are documented in `docs/decisions/` (in Chinese with English statu
 ## Docs and Specs
 
 - `docs/spec/canonical-digest.md` — portable digest spec with worked examples
-- `docs/zh/guide/caller-guide-zh.md` — Caller orchestration contract and migration manual
+- `docs/zh/guide/caller-guide-zh.md` — Caller orchestration contract, with equinox (coconut/neume) as the reference implementation
 - `test/conformance/README.md` — conformance vector format spec
 
 ## Common Pitfalls

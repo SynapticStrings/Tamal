@@ -1,7 +1,7 @@
 defmodule Tamale.MixProject do
   use Mix.Project
 
-  @version "0.1.0"
+  @version "0.2.0"
   @description "A minimal kernel for preserving user edits across upstream regeneration cycles"
 
   def project do
@@ -31,7 +31,8 @@ defmodule Tamale.MixProject do
     do: [
       {:ex_doc, "~> 0.34", only: :dev, runtime: false, warn_if_outdated: true},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
-      {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+      {:lynx, "~> 0.4.0", only: :test}
     ]
 
   def docs,

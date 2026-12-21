@@ -258,6 +258,24 @@ That separation is the core of Tamale's two-phase survival model.
 - Kernel conventions, not policy: a split's first child inherits the
   parent id; a merge's `into` is `hd(ids)`; ids are never reused.
 
+## Formal verification
+
+The law suite in `test/laws/` uses [Lynx](https://github.com/josevalim/lynx)
+to translate the actual Elixir kernel functions to Lean and check their proofs
+with Lean's kernel. The first 12 laws cover exact-coordinate construction and
+normalization, Warp identity and composition identities, and Space batch/log
+boundaries. General piecewise Warp algebra, permanent-tombstone preservation,
+and Transport, Digest, or Patch properties are not yet covered.
+
+Install Elan so `lake` is on `PATH`, then run:
+
+```bash
+mix test --only laws
+```
+
+The repository's `lean-toolchain` pins the required Lean version. Ordinary
+unit tests and conformance vectors remain in the default `mix test` run.
+
 ## Status: scaffold
 
 Working and tested:

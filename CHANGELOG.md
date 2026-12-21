@@ -5,6 +5,19 @@ land in any minor bump — they are always listed under **Breaking
 Changes**, and any semantic change ships with new or updated conformance
 vectors (a silent semantic flip is a test failure by construction).
 
+## 0.2.0 (2026/12/21)
+
+### Added
+
+- **Lynx + Lean formal verification** — a kernel-checked law suite under
+  `test/laws/`, using the actual Elixir implementations rather than a parallel
+  model. The first 12 laws cover exact-coordinate construction and
+  normalization, Warp identity and composition identities, and Space batch/log
+  boundaries. Run with `mix test --only laws`; Elan/Lake and the pinned Lean
+  4.36.0 toolchain are required. NeumeCore supplies reference propositions and
+  proof decompositions. General piecewise Warp algebra, permanent-tombstone
+  preservation, and Transport, Digest, or Patch properties are not yet covered.
+
 ## 0.1.0 (2026/08/25)
 
 The initial kernel line: four concepts, exact rational coordinates,
